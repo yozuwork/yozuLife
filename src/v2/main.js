@@ -1,3 +1,5 @@
+import { renderScreenLibrary } from './screen-library.js';
+import { mountSectionCover, validCover, coverPosition, coverFit } from './section-cover.js';
 import { confirmDialog } from './ui.js';
 import { storage } from './cloud-storage.js';
 import { renderVideoSection } from './videos.js';
@@ -79,6 +81,12 @@ if(!videoSection){
  SECTIONS.push(videoSection);state.order.push(videoSection.id);
 }
 videoSection.feature='videos';save();
+let screenSection = SECTIONS.find(s=>s.feature==='screen-library' || /追影|影劇|電影/.test(s.name));
+if (!screenSection) {
+  screenSection={id:'screen-library',name:'追影劇與電影',group:'生活',icon:'bi:collection-play-fill',color:'#786388',keywords:'電影 影集 短片 作品',feature:'screen-library'};
+  SECTIONS.push(screenSection); state.order.push(screenSection.id);
+}
+screenSection.feature='screen-library'; save();
 let query = '', filter = '全部', firstRender = true;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -94,7 +102,9 @@ const $groups = document.getElementById('groups');
 
 function cardHTML(s, i){
   const pinned = state.pinned.includes(s.id);
+  const cover = validCover(s.cover);
   return `<li><button class="card" data-id="${s.id}" style="--c:${s.color};--i:${i}" aria-label="${escapeHTML(s.name)}">
+    ${cover ? `<img class="section-cover" src="${escapeHTML(cover)}" alt="" style="object-fit:${coverFit(s.coverFit)};object-position:${coverPosition(s.coverX)}% ${coverPosition(s.coverY)}%" loading="lazy"><span class="section-cover-shade"></span>` : ''}
     <span class="ic">${iconHTML(s.icon)}</span>
     <span class="nm">${escapeHTML(s.name)}</span>
     <span class="grip" aria-hidden="true">${GRIP}</span>
@@ -357,10 +367,16 @@ function insetFrom(card){
 
 function openDetail(sec){
   openId = sec.id;
+  const screen = sec.feature==='screen-library';
+  $detail.classList.toggle('screen-detail', screen);
   const medical = sec.feature==='medical' || /看[診整]|就醫/.test(sec.name);
   const maps = sec.feature==='maps' || /地圖/.test(sec.name);
-  const videos=sec.feature==='videos'||/影片|視頻/.test(sec.name);
-  document.querySelector('.d-empty').hidden = medical || maps || videos;
+  const videos=!screen && (sec.feature==='videos'||/影片|視頻/.test(sec.name));
+  document.querySelector('.d-empty').hidden = medical || maps || videos || screen;
+  let screenContent=document.getElementById('screen-content');
+  if(!screenContent){screenContent=document.createElement('div');screenContent.id='screen-content';document.querySelector('.d-body').append(screenContent);}
+  screenContent.hidden=!screen;
+  if(screen)renderScreenLibrary(screenContent);
   let videoContent=document.getElementById('videos-content');
   if(!videoContent){videoContent=document.createElement('div');videoContent.id='videos-content';document.querySelector('.d-body').append(videoContent);}
   videoContent.hidden=!videos;
@@ -379,6 +395,12 @@ function openDetail(sec){
   $dg.textContent = sec.id==='calendar' ? TODAY.greet : `分類：${sec.group}`;
   $dg.classList.toggle('today', sec.id==='calendar');
   document.title = sec.name + '｜YozuLife';
+  mountSectionCover(sec, patch => {
+    const previous = {...sec}; Object.assign(sec, patch);
+    try { storage.setItem(KEY, JSON.stringify({...state, sections:SECTIONS})); }
+    catch (error) { Object.assign(sec, previous); throw error; }
+    render();
+  });
   $detail.hidden = false; $detail.scrollTop = 0; $detail.classList.remove('scrolled');
   document.body.classList.add('locked');
   const card = openFrom && openFrom.isConnected ? openFrom : $groups.querySelector(`.card[data-id="${sec.id}"]`);
@@ -397,7 +419,7 @@ function closeDetail(){
   const id = openId; openId = null;
   const card = $groups.querySelector(`.card[data-id="${id}"]`);
   $detail.classList.remove('shown');
-  const done = ()=>{ $detail.hidden = true; document.body.classList.remove('locked'); card && card.focus({preventScroll:true}); };
+  const done = ()=>{ if(openId) return; $detail.hidden = true; document.body.classList.remove('locked'); card && card.focus({preventScroll:true}); };
   if(card && !reduce){
     const a = $detail.animate([{clipPath:'inset(0px 0px 0px 0px round 0px)'},{clipPath:insetFrom(card)}],{duration:440,easing:'cubic-bezier(.4,0,.2,1)'});
     a.onfinish = done;
@@ -407,7 +429,7 @@ function closeDetail(){
 document.getElementById('back').addEventListener('click', ()=>{
   if(cameFromLife) history.back(); else location.hash = 'life';
 });
-document.addEventListener('keydown', e=>{ if(e.key==='Escape' && openId) document.getElementById('back').click(); });
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && openId && !document.querySelector('dialog[open]')) document.getElementById('back').click(); });
 $detail.addEventListener('scroll', ()=>$detail.classList.toggle('scrolled', $detail.scrollTop > 70));
 
 window.addEventListener('hashchange', route);

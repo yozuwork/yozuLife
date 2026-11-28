@@ -390,3 +390,31 @@ dialog input[type="color"]{width:72px;padding:5px}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}
 }
+
+/* Custom section covers */
+.section-cover,.section-cover-shade{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
+.section-cover{object-fit:cover}
+.section-cover-shade{background:linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.08) 35%,rgba(0,0,0,.8))}
+.card:has(.section-cover){color:#fff}
+.card:has(.section-cover) .ic{background:rgba(20,20,20,.6);color:#fff}
+.detail-cover{position:relative;isolation:isolate;margin:0 -24px 28px;padding:28px 24px 24px;min-height:230px;border-radius:20px;overflow:hidden}
+.detail-cover-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;pointer-events:none}
+.detail-cover-image[hidden]{display:none}
+.detail-cover.has-cover{color:#fff;min-height:320px}
+.detail-cover.has-cover:before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.18),rgba(0,0,0,.72));z-index:-1;pointer-events:none}
+.detail-cover.has-cover #d-group{color:#eee}
+.detail-cover.has-cover .d-ic{background:rgba(0,0,0,.45);color:#fff}
+.detail-cover-tools{margin-top:22px;opacity:0;transition:opacity .2s}
+.detail-cover:hover .detail-cover-tools,.detail-cover:focus-within .detail-cover-tools{opacity:1}
+.detail-cover-tools button,.cover-upload{display:inline-flex;align-items:center;min-height:36px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper-2);color:var(--ink);font-size:13px;cursor:pointer}
+.detail-cover-editor{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.detail-cover-editor[hidden]{display:none}
+.detail-cover-editor input[type=url]{min-width:0;width:200px;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink)}
+.detail-cover-editor span{flex-basis:100%;font-size:12px}
+.detail-cover-status{font-size:13px;margin:8px 0 0}
+.detail-cover-status:empty{display:none}
+.detail-cover.cover-editing{cursor:move;touch-action:none;outline:1px dashed var(--ink);outline-offset:-3px}
+.detail-cover:focus-visible{outline:2px solid var(--ink)}
+@media(hover:none){.detail-cover-tools{opacity:1}}
+@media(prefers-reduced-motion:reduce){.detail-cover-tools{transition:none}}
+.detail-cover-editor select{max-width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--paper-2);color:var(--ink);min-height:38px}.detail-cover-image{background:var(--paper-3)}
