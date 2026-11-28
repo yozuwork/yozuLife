@@ -9,6 +9,11 @@ const pending = new Map();
 let target, running = false, retryTimer, remoteChanged = false;
 const pendingKey = key => `yozulife:pending:${key}`;
 const backupKey = key => `yozulife:backup:${key}`;
+// Backups and read caches are optional; storage quota must not block cloud startup.
+function cacheLocally(key, value) {
+  try { localStorage.setItem(key, value); return true; }
+  catch { return false; }
+}
 function status(message) {
   window.yozuSyncStatus = message;
   window.dispatchEvent(new CustomEvent('yozu-sync-status', { detail: message }));
@@ -52,7 +57,7 @@ export const storage = {
     value = String(value);
     if (values.get(key) === value) return;
     localStorage.setItem(pendingKey(key), value);
-    localStorage.setItem(key, value);
+    cacheLocally(key, value);
     values.set(key, value);
     pending.set(key, value);
     void flush();
@@ -83,14 +88,14 @@ export function connectStorage(uid) {
         for (const key of DATA_KEYS) {
           const local = localStorage.getItem(key);
           const queued = localStorage.getItem(pendingKey(key));
-          if (local !== null && localStorage.getItem(backupKey(key)) === null) localStorage.setItem(backupKey(key), local);
+          if (local !== null && localStorage.getItem(backupKey(key)) === null) cacheLocally(backupKey(key), local);
           const value = queued ?? remote.get(key) ?? local;
           if (value !== null && value !== undefined) {
             values.set(key, value);
-            localStorage.setItem(key, value);
+            cacheLocally(key, value);
             if (queued !== null || !remote.has(key)) {
               pending.set(key, value);
-              localStorage.setItem(pendingKey(key), value);
+              cacheLocally(pendingKey(key), value);
             }
           }
         }
@@ -102,7 +107,7 @@ export function connectStorage(uid) {
         let changed = false;
         for (const [key, value] of remote) {
           if (!pending.has(key) && values.get(key) !== value) {
-            localStorage.setItem(key, value);
+            cacheLocally(key, value);
             changed = true;
           }
         }
