@@ -94,11 +94,6 @@
 .work-page.work-page fieldset{border:0;border-top:1px solid var(--line);border-radius:0;padding:18px 0 0;margin:0}
 .work-page.work-page fieldset p{font-size:12px;color:var(--ink-2);line-height:1.8}
 .work-cover-options{border-top:1px solid var(--line);padding-top:8px;margin-top:14px}
-.work-cover-options summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:12px;color:var(--ink-2);min-height:40px}
-.work-cover-options summary::-webkit-details-marker{display:none}
-.work-cover-options[open] summary{margin-bottom:12px;color:var(--ink)}
-.work-cover-options summary span{transition:transform .2s}
-.work-cover-options[open] summary span{transform:rotate(45deg)}
 .work-cover-options>label{margin:0 0 14px}
 .work-page .work-position-controls input{width:100%;min-width:0}
 .work-page .work-basics input[name=title]::placeholder{color:var(--ink-3)}
@@ -110,3 +105,5 @@
  .work-page .screen-edit-cover span{opacity:0}
  .work-page .screen-edit-cover:focus span{opacity:1}
 }
+
+.work-cover-options h4{margin:4px 0 12px;font-size:14px}

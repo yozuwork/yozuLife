@@ -15,13 +15,7 @@ export function dragCover(image, box, start, dx, dy, fit = 'cover') {
   return {x:Math.abs(freeX)>1?coverPosition(start.x+dx/freeX*100):start.x,y:Math.abs(freeY)>1?coverPosition(start.y+dy/freeY*100):start.y};
 }
 
-export function mountSectionCover(section, commit) {
-  let host = document.querySelector('.detail-cover');
-  if (!host) {
-    host = document.createElement('header'); host.className = 'detail-cover';
-    const icon = document.getElementById('d-ic'); icon.before(host);
-    for (const id of ['d-ic','d-title','d-group']) host.append(document.getElementById(id));
-  }
+export function mountSectionCover(section, commit, {host, done}) {
   host.querySelectorAll('.detail-cover-image,.detail-cover-tools,.detail-cover-status').forEach(el => el.remove());
   const image = document.createElement('img'); image.className = 'detail-cover-image'; image.alt = ''; image.draggable = false; host.prepend(image);
   const tools = document.createElement('div'); tools.className = 'detail-cover-tools';
@@ -62,10 +56,10 @@ export function mountSectionCover(section, commit) {
     if (value && !busy) { event.preventDefault(); start(); cover = value; url.value = value; x = y = 50; update(); }
   };
   tools.querySelector('[data-remove]').onclick = () => { cover = ''; url.value = ''; update(); };
-  tools.querySelector('[data-cancel]').onclick = reset;
+  tools.querySelector('[data-cancel]').onclick = done || reset;
   tools.querySelector('[data-save]').onclick = () => {
     if (url.value.trim() && !validCover(url.value.trim())) { message.textContent = '請輸入有效的圖片網址。'; return; }
-    try { commit({cover,coverX:x,coverY:y,coverFit:fit}); editing = false; message.textContent = '封面已儲存。'; update(); }
+    try { commit({cover,coverX:x,coverY:y,coverFit:fit}); editing = false; message.textContent = '封面已儲存。'; update(); done?.(); }
     catch { message.textContent = '儲存失敗，請確認瀏覽器儲存空間後再試。'; }
   };
   host.onpointerdown = event => {
@@ -82,8 +76,9 @@ export function mountSectionCover(section, commit) {
     const directions = {ArrowLeft:[-2,0],ArrowRight:[2,0],ArrowUp:[0,-2],ArrowDown:[0,2]};
     const delta = directions[event.key];
     if (delta) { event.preventDefault(); x = coverPosition(x+delta[0]); y = coverPosition(y+delta[1]); update(); }
-    if (event.key === 'Escape') { event.stopPropagation(); reset(); }
+    if (event.key === 'Escape' && !done) { event.stopPropagation(); reset(); }
   };
   image.onerror = () => { message.textContent = '圖片無法載入，請上傳圖片或更換網址。'; };
   reset();
+  if (done) start();
 }

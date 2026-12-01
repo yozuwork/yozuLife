@@ -3,14 +3,6 @@
 
 /* A wide collection workspace, with a compact header and adjustable shelf density. */
 .screen-detail .d-body{width:100%;max-width:1640px;padding:4px clamp(20px,3vw,48px) 40px}
-.screen-detail .detail-cover{margin:0 0 20px;padding:24px 28px;min-height:176px;display:grid;grid-template-columns:48px minmax(0,1fr) auto;column-gap:16px;align-content:center;align-items:center;border-radius:18px}
-.screen-detail .detail-cover.has-cover{min-height:200px}
-.screen-detail .detail-cover .d-ic{grid-column:1;grid-row:1/3;width:48px;height:48px;border-radius:15px;margin:0}
-.screen-detail .detail-cover #d-title{grid-column:2;grid-row:1;font-size:clamp(24px,2.5vw,34px);margin:0 0 8px}
-.screen-detail .detail-cover #d-group{grid-column:2;grid-row:2;margin:0;font-size:13px}
-.screen-detail .detail-cover-tools{grid-column:3;grid-row:1/3;margin:0}
-.screen-detail .cover-editing .detail-cover-tools{grid-column:1/-1;grid-row:3;margin-top:20px}
-.screen-detail .detail-cover-status{grid-column:2/-1;font-size:12px}
 .screen-detail .screen-heading{margin:0 0 16px;gap:12px}
 .screen-detail .screen-heading h3{font-size:18px;margin:5px 0 0}
 .screen-heading span{color:var(--ink-2);font-size:10px}
@@ -30,16 +22,11 @@
 .screen-card p,.screen-related{color:var(--ink-2)}
 .screen-empty{color:var(--ink-2);padding:40px 16px;margin:0;border:1px dashed var(--line);border-radius:16px}
 @media(hover:hover){.screen-poster:hover{filter:brightness(1.08)}}
-@media(min-width:1500px){.screen-detail .d-body{max-width:1800px}.screen-detail .detail-cover.has-cover{min-height:220px}}
+@media(min-width:1500px){.screen-detail .d-body{max-width:1800px}}
 @media(max-width:1100px){.screen-filters{grid-template-columns:minmax(0,1fr) minmax(100px,140px) minmax(100px,140px)}.screen-filters [data-countries],.screen-filters [data-tags]{justify-self:start}}
 @media(max-width:640px){
   .screen-detail .d-bar{padding:8px 12px}
   .screen-detail .d-body{padding:0 14px 24px}
-  .screen-detail .detail-cover,.screen-detail .detail-cover.has-cover{min-height:156px;margin-bottom:16px;padding:20px 16px;column-gap:12px;grid-template-columns:38px minmax(0,1fr);border-radius:14px}
-  .screen-detail .detail-cover .d-ic{width:38px;height:38px;border-radius:12px}
-  .screen-detail .detail-cover .d-ic .bi{font-size:23px}
-  .screen-detail .detail-cover #d-title{font-size:24px}
-  .screen-detail .detail-cover-tools{grid-column:1/-1;grid-row:3;margin-top:14px}
   .screen-detail .screen-heading{flex-direction:row;align-items:center;gap:8px}
   .screen-detail .screen-heading h3{font-size:14px;max-width:210px;line-height:1.5}
   .screen-heading span{font-size:8px;letter-spacing:.1em}
@@ -62,6 +49,7 @@
   .screen-dialog .screen-check{min-height:36px;margin:3px 10px 3px 0}
 }
 @media(prefers-reduced-motion:reduce){.screen-poster{transition:none}}
-.screen-detail .detail-cover:not(.has-cover){min-height:112px}
-@media(max-width:640px){.screen-detail .detail-cover:not(.has-cover){min-height:120px}}
 .screen-status-filters{display:flex;gap:6px;margin:0 0 12px}.screen-status-filters button{min-height:36px;padding:7px 14px;border:1px solid var(--line);border-radius:10px;font-size:13px}.screen-status-filters [aria-pressed=true]{background:var(--ink);color:var(--paper)}@media(max-width:640px){.screen-status-filters button{min-height:44px;flex:1}}
+.screen-heading [data-add]{background:var(--ink);color:var(--paper);border-radius:99px}
+.screen-tabs button,.screen-status-filters button{border-radius:99px}
+.screen-card{background:var(--paper-2);border-radius:17px}

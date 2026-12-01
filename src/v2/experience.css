@@ -1,4 +1,4 @@
-/* A quiet editorial space: warm paper, ink, and a small dose of green. */
+/* Account surfaces and the private journal entrance. */
 .yl-auth{--auth-ink:#30382d;--auth-muted:#777b6f;--auth-paper:#f7f6ef;display:grid;grid-template-columns:1fr 1fr;gap:0;width:100%;max-width:none;min-height:100svh;margin:0;padding:16px;background:var(--auth-paper);color:var(--auth-ink)}
 .yl-auth-visible::after{opacity:.12}
 :root[data-theme=dark] .yl-auth{--auth-paper:#20251f;--auth-ink:#efeede;--auth-muted:#a7ae9d}

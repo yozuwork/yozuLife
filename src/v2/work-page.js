@@ -15,8 +15,8 @@ export function createWorkPage(title, content) {
   const fields=dialog.querySelector('.work-fields'), art=dialog.querySelector('.work-art-content');
   art.append(fields.querySelector('.screen-edit-cover'));
   art.append(fields.querySelector('[name=file]').closest('label'));
-  const options=document.createElement('details');options.className='work-cover-options';
-  options.innerHTML='<summary>調整封面與顯示 <span aria-hidden="true">＋</span></summary>';
+  const options=document.createElement('section');options.className='work-cover-options';
+  options.innerHTML='<h4>封面與顯示</h4>';
   for(const name of ['coverUrl','fit'])options.append(fields.querySelector(`[name=${name}]`).closest('label'));
   options.append(fields.querySelector('[data-clear]'));
   const positions=document.createElement('div');positions.className='work-position-controls';

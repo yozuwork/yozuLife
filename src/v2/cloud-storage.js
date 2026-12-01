@@ -4,6 +4,7 @@ import { db } from '../lib/firebase';
 export const ADMIN_UID = 'K6DbALyBPVdX8SkUf36TnyF20433';
 export const hasPendingChanges = () => pending.size > 0 || running;
 export const DATA_KEYS = ['yozulife:screen-library:v1', 'yozulife:appearance:v1', 'yozulife:v1', 'yozulife:videos:v1', 'yozulife:video-sections:v1', 'yozulife:endocrinology:v1', 'yozulife:maps:v1', 'yozulife:medical-section-added', 'yozulife:maps-section-added', 'yozulife:maps:tsgh-keelung-added'];
+DATA_KEYS.push('yozulife:section-cards:v1', 'yozulife:sites:v1', 'yozulife:japanese-notes:v1', 'yozulife:subscriptions:v1');
 const values = new Map();
 const pending = new Map();
 let target, running = false, retryTimer, remoteChanged = false;

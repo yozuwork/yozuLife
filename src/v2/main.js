@@ -1,6 +1,10 @@
+import { japanSections, guideCover, renderJapanGuide } from './japan-guide.js';
+import { renderSubscriptions } from './subscriptions.js';
+import { renderJapanese, renderCollection } from './pocket.js';
+import { prepareImage, safeImage } from './appearance.js';
 import { renderScreenLibrary } from './screen-library.js';
 import { mountSectionCover, validCover, coverPosition, coverFit } from './section-cover.js';
-import { confirmDialog } from './ui.js';
+import { confirmDialog, createDialog, notify } from './ui.js';
 import { storage } from './cloud-storage.js';
 import { renderVideoSection } from './videos.js';
 import './account.js';
@@ -22,8 +26,8 @@ const ICONS = {
 const PIN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 5 3 3v1H7v-1l3-3-1-5z"/><path d="M12 13v7"/></svg>';
 const GRIP = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>';
 
-const validIcon = icon => Object.hasOwn(ICONS, icon) || (typeof icon === 'string' && icon.startsWith('bi:') && Object.hasOwn(bootstrapIcons, icon.slice(3)));
-const iconHTML = icon => typeof icon === 'string' && icon.startsWith('bi:') && validIcon(icon)
+const validIcon = icon => !!safeImage(icon) || Object.hasOwn(ICONS, icon) || (typeof icon === 'string' && icon.startsWith('bi:') && Object.hasOwn(bootstrapIcons, icon.slice(3)));
+const iconHTML = icon => safeImage(icon) ? `<img class="section-custom-icon" src="${icon}" alt="">` : typeof icon === 'string' && icon.startsWith('bi:') && validIcon(icon)
   ? `<i class="bi bi-${icon.slice(3)}" aria-hidden="true"></i>` : (ICONS[icon] || ICONS.life);
 let SECTIONS = [
   { id:'transit',      name:'交通卡片', group:'交通', icon:'transit',      color:'#3F6186', keywords:'悠遊卡 一卡通 捷運 公車 transit' },
@@ -33,6 +37,8 @@ let SECTIONS = [
 
 /* ───────── State ───────── */
 const KEY = 'yozulife:v1';
+const DEFAULT_GROUPS = ['交通', '財務', '生活', 'ACGN', '語言', '日本'];
+const sectionGroups = () => [...new Set([...DEFAULT_GROUPS, ...SECTIONS.map(s=>s.group)])].filter(g=>g!=='全部');
 let state = { order: SECTIONS.map(s=>s.id), pinned: [] };
 try{
   const saved = JSON.parse(storage.getItem(KEY) || 'null');
@@ -52,7 +58,9 @@ try{
 const save = ()=>{ try{ storage.setItem(KEY, JSON.stringify({...state, sections:SECTIONS})); }catch(e){ document.getElementById('account-status').textContent = '無法儲存分區設定，請確認瀏覽器儲存空間；重新整理後可能遺失變更。'; } };
 const byId = id => SECTIONS.find(s=>s.id===id);
 // Attach the medical feature to an existing user-created consultation section.
-let medicalSection = SECTIONS.find(s=>s.feature==='medical' || /看[診整]|就醫/.test(s.name));
+const matchesLegacy = (section, pattern) => !section.template && pattern.test(section.name.trim());
+const hasFeature = (section, feature, pattern) => section.feature === feature || matchesLegacy(section,pattern);
+let medicalSection = SECTIONS.find(s=>hasFeature(s,'medical',/看[診整]|就醫/));
 let medicalAdded = false;
 try{medicalAdded=storage.getItem('yozulife:medical-section-added')==='1';}catch{}
 if(!medicalSection){
@@ -66,7 +74,7 @@ if(SECTIONS.includes(medicalSection)){
   medicalSection.feature='medical'; save();
 }
 try{storage.setItem('yozulife:medical-section-added','1');}catch{}
-let mapSection=SECTIONS.find(s=>s.feature==='maps'||/地圖/.test(s.name));
+let mapSection=SECTIONS.find(s=>hasFeature(s,'maps',/地圖/));
 let mapsAdded=false;
 try{mapsAdded=storage.getItem('yozulife:maps-section-added')==='1';}catch{}
 if(!mapSection&&!mapsAdded){
@@ -75,40 +83,48 @@ if(!mapSection&&!mapsAdded){
 }
 if(mapSection){mapSection.feature='maps';save();}
 try{storage.setItem('yozulife:maps-section-added','1');}catch{}
-let videoSection=SECTIONS.find(s=>s.feature==='videos'||/影片|視頻/.test(s.name));
+let videoSection=SECTIONS.find(s=>hasFeature(s,'videos',/影片|視頻/));
 if(!videoSection){
  videoSection={id:'videos',name:'影片',group:'生活',icon:'bi:youtube',color:'#8B8245',keywords:'影片 收藏 video youtube bilibili',feature:'videos'};
  SECTIONS.push(videoSection);state.order.push(videoSection.id);
 }
 videoSection.feature='videos';save();
-let screenSection = SECTIONS.find(s=>s.feature==='screen-library' || /追影|影劇|電影/.test(s.name));
+let screenSection = SECTIONS.find(s=>hasFeature(s,'screen-library',/追影|影劇|電影/));
 if (!screenSection) {
   screenSection={id:'screen-library',name:'追影劇與電影',group:'生活',icon:'bi:collection-play-fill',color:'#786388',keywords:'電影 影集 短片 作品',feature:'screen-library'};
   SECTIONS.push(screenSection); state.order.push(screenSection.id);
 }
 screenSection.feature='screen-library'; save();
+const isJapanese = section => hasFeature(section,'japanese',/^日[語文]生活(?:區)?$/);
+if (!SECTIONS.some(isJapanese)) {
+  const section = {id:'japanese-life',name:'日語生活',group:'語言',icon:'bi:translate',color:'#a56d42',feature:'japanese',keywords:'大阪 日文 日語 生活筆記'};
+  SECTIONS.push(section); state.order.push(section.id); save();
+}
+for (const [id, category, name, icon] of japanSections) {
+  if (byId(id)) continue;
+  SECTIONS.push({id, name, group:'日本', icon, color:'#956a50', keywords:'日本 大阪 '+category});
+  state.order.push(id);
+}
 let query = '', filter = '全部', firstRender = true;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ───────── Helpers ───────── */
 document.querySelectorAll('[data-icon]').forEach(el=>{ el.outerHTML = ICONS[el.dataset.icon]; });
-const TODAY = (()=>{
-  const d = new Date(), w = '日一二三四五六'[d.getDay()];
-  const h = d.getHours(), hi = h<11 ? '早安' : h<18 ? '午安' : '晚安';
-  return { greet:`${hi}，${d.getMonth()+1}月${d.getDate()}日 星期${w}`, day:d.getDate() };
-})();
 
 const $groups = document.getElementById('groups');
 
 function cardHTML(s, i){
   const pinned = state.pinned.includes(s.id);
-  const cover = validCover(s.cover);
+  const guide = japanSections.find(([id])=>id===s.id);
+  const cover = validCover(s.cover) || (guide && s.cover===undefined ? guideCover(guide[1]) : '');
   return `<li><button class="card" data-id="${s.id}" style="--c:${s.color};--i:${i}" aria-label="${escapeHTML(s.name)}">
-    ${cover ? `<img class="section-cover" src="${escapeHTML(cover)}" alt="" style="object-fit:${coverFit(s.coverFit)};object-position:${coverPosition(s.coverX)}% ${coverPosition(s.coverY)}%" loading="lazy"><span class="section-cover-shade"></span>` : ''}
-    <span class="ic">${iconHTML(s.icon)}</span>
-    <span class="nm">${escapeHTML(s.name)}</span>
+    <span class="section-card-art">
+      ${cover ? `<img class="section-cover" src="${escapeHTML(cover)}" alt="" style="object-fit:${coverFit(s.coverFit)};object-position:${coverPosition(s.coverX)}% ${coverPosition(s.coverY)}%" loading="lazy">` : ''}
+      <span class="ic">${iconHTML(s.icon)}</span>
+    </span>
+    <span class="section-card-label"><span class="nm">${escapeHTML(s.name)}</span><small>${escapeHTML(s.group)}</small></span>
     <span class="grip" aria-hidden="true">${GRIP}</span>
-  </button><details class="card-menu"><summary aria-expanded="false" aria-label="${escapeHTML(s.name)} 的更多選項"><span aria-hidden="true">⋯</span></summary><div class="card-menu-options"><button class="menu-pin" type="button" data-pin="${s.id}" aria-pressed="${pinned}">${PIN}<span>${pinned?'取消置頂':'置頂分區'}</span></button><button class="delete-section" type="button" data-delete="${s.id}"><i class="bi bi-trash3" aria-hidden="true"></i><span>刪除分區</span></button></div></details></li>`;
+  </button><button class="card-menu" type="button" aria-haspopup="dialog" data-section-menu="${s.id}" aria-label="${escapeHTML(s.name)} 的更多選項">⋯</button></li>`;
 }
 
 function render(){
@@ -130,7 +146,7 @@ function render(){
     if(rest.length) html += section(pins.length ? '其他分區' : '', 'all', rest);
   } else {
     const items = ordered.filter(s=>s.group===filter);
-    html += section(filter, filter, items);
+    html += items.length ? section(filter, filter, items) : `<div class="empty-search"><strong>${escapeHTML(filter)}還沒有分區</strong>點「新增分區」，建立這個分類的第一個分區。</div>`;
   }
   $groups.innerHTML = SECTIONS.length ? html : '<div class="empty-search"><strong>還沒有分區</strong>點「新增分區」，建立你的第一個分區。</div>';
   renderChips();
@@ -139,7 +155,7 @@ function render(){
   firstRender = false;
 }
 function renderChips(){
-  const all = ['全部', ...new Set(SECTIONS.map(s=>s.group).filter(g=>g!=='全部'))];
+  const all = ['全部', ...sectionGroups()];
   document.getElementById('chips').innerHTML = all.map(g=>{
     const n = g==='全部' ? SECTIONS.length : SECTIONS.filter(s=>s.group===g).length;
     return `<button class="chip" data-chip="${escapeHTML(g)}" aria-pressed="${g===filter && !query}">${escapeHTML(g)}<small>${n}</small></button>`;
@@ -189,60 +205,76 @@ function commitSection(grid){
 
 /* ───────── Card interactions ───────── */
 let drag = null, suppressClick = false, settling = false;
-const menuAnimations=new WeakMap();
-function setCardMenu(menu,expanded){
-  const panel=menu.querySelector('.card-menu-options');
-  const wasOpen=menu.open;
-  const style=wasOpen?getComputedStyle(panel):null;
-  const from={opacity:style?.opacity||'0',transform:style?.transform||'translateY(-10px) scale(.94)',clipPath:style?.clipPath||'inset(0 0 100% 0 round 12px)'};
-  menuAnimations.get(menu)?.cancel();
-  menu.querySelector('summary').setAttribute('aria-expanded',String(expanded));
-  if(reduce){menu.open=expanded;return;}
-  menu.open=true;
-  const to=expanded?{opacity:1,transform:'translateY(0) scale(1)',clipPath:'inset(0 0 0% 0 round 12px)'}:{opacity:0,transform:'translateY(-10px) scale(.94)',clipPath:'inset(0 0 100% 0 round 12px)'};
-  const animation=panel.animate([from,to],{duration:800,easing:'cubic-bezier(.2,.8,.2,1)',fill:'both'});
-  menuAnimations.set(menu,animation);
-  animation.onfinish=()=>{
-    if(!expanded)menu.open=false;
-    animation.cancel();menuAnimations.delete(menu);
-  };
+function updateSection(section, patch) {
+  const sections = SECTIONS.map(item=>item===section ? {...item,...patch} : item);
+  storage.setItem(KEY, JSON.stringify({...state, sections}));
+  Object.assign(section, patch);
+  render();
 }
-document.addEventListener('pointerdown', e=>{
-  $groups.querySelectorAll('.card-menu[open]').forEach(menu=>{
-    if(!menu.contains(e.target) && menu.querySelector('summary').getAttribute('aria-expanded')==='true') setCardMenu(menu,false);
-  });
-});
-document.addEventListener('keydown', e=>{
-  if(e.key!=='Escape')return;
-  const menu=$groups.querySelector('.card-menu[open]');
-  if(menu){setCardMenu(menu,false);menu.querySelector('summary').focus();e.preventDefault();}
-});
 
-$groups.addEventListener('click', async e=>{
-  const summary=e.target.closest('.card-menu summary');
-  if(summary){
-    e.preventDefault();
-    if(drag||settling||suppressClick)return;
-    const menu=summary.closest('.card-menu');
-    const expanded=summary.getAttribute('aria-expanded')!=='true';
-    if(expanded)$groups.querySelectorAll('.card-menu[open]').forEach(other=>{if(other!==menu)setCardMenu(other,false);});
-    setCardMenu(menu,expanded);return;
-  }
+function showSectionPrompt(section) {
+  const content = document.createElement('div');
+  content.className = 'pocket';
+  content.innerHTML = `<label>給 AI 的需求<textarea rows="6"></textarea></label>
+    <button type="button">複製需求</button><p role="status"></p>`;
+  const prompt = content.querySelector('textarea');
+  prompt.value = `請在 YozuLife 專案客製「${section.name}」分區（ID：${section.id}）。保留返回鍵旁的小標題，以下是我希望新增的內容與功能：\n`;
+  content.querySelector('button').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(prompt.value);
+      content.querySelector('[role=status]').textContent = '已複製。';
+    } catch {
+      prompt.focus(); prompt.select();
+      content.querySelector('[role=status]').textContent = '請手動複製已選取的文字。';
+    }
+  };
+  createDialog({title:'交給 AI 客製',eyebrow:'',content});
+}
+
+$groups.addEventListener('click', e=>{
   if(drag || settling || suppressClick) return;
-  const remove = e.target.closest('[data-delete]');
-  if(remove){
-    const section = byId(remove.dataset.delete);
-    const menu=remove.closest('.card-menu');
-    if(menu){setCardMenu(menu,false);menu.querySelector('summary').focus();}
-    if(!section || !(await confirmDialog({title:'刪除這個分區？', description:section.name}))) return;
-    SECTIONS = SECTIONS.filter(s=>s.id!==section.id);
-    state.order = state.order.filter(id=>id!==section.id);
-    state.pinned = state.pinned.filter(id=>id!==section.id);
-    if(filter!=='全部' && !SECTIONS.some(s=>s.group===filter)) filter='全部';
-    save(); render(); document.getElementById('add-section').focus(); return;
+  const more = e.target.closest('[data-section-menu]');
+  if (more) {
+    const id = more.dataset.sectionMenu, section = byId(id);
+    const pinned = state.pinned.includes(id);
+    const actions = document.createElement('div');
+    actions.className = 'pocket section-menu-actions';
+    actions.innerHTML = `<button type="button" data-pin>${PIN}${pinned?'取消置頂':'置頂分區'}</button><button type="button" data-cover><i class="bi bi-image" aria-hidden="true"></i> 編輯封面</button><button type="button" data-remove><i class="bi bi-trash3" aria-hidden="true"></i> 刪除分區</button>`;
+    if (section.template === 'blank' && !section.feature) {
+      actions.insertAdjacentHTML('afterbegin','<button type="button" data-ai>交給 AI 客製</button><button type="button" data-standard>改用標準模板</button>');
+      actions.querySelector('[data-ai]').onclick = () => { dialog.close(); more.focus(); showSectionPrompt(section); };
+      actions.querySelector('[data-standard]').onclick = () => {
+        try { updateSection(section,{template:'standard'}); dialog.close(); focusCard(id); }
+        catch { notify('無法變更分區模板，請稍後再試。', true); }
+      };
+    }
+    const dialog = createDialog({title:section.name,eyebrow:'',content:actions});
+    actions.querySelector('[data-pin]').onclick = () => {
+      dialog.close(); togglePin(id); focusCard(id);
+    };
+    actions.querySelector('[data-cover]').onclick = () => {
+      dialog.close();
+      more.focus();
+      const host = document.createElement('div');
+      host.className = 'detail-cover section-cover-dialog';
+      const editor = createDialog({title:'編輯分區封面',eyebrow:'',content:host,wide:true});
+      mountSectionCover(section, patch=>updateSection(section,patch), {host,done:()=>{
+        editor.close();
+        if (!more.isConnected) focusCard(id);
+      }});
+      host.focus();
+    };
+    actions.querySelector('[data-remove]').onclick = async () => {
+      dialog.close();
+      if (!(await confirmDialog({title:'刪除這個分區？',description:section.name}))) return;
+      SECTIONS = SECTIONS.filter(s=>s.id!==id);
+      state.order = state.order.filter(item=>item!==id);
+      state.pinned = state.pinned.filter(item=>item!==id);
+      if(filter!=='全部' && !SECTIONS.some(s=>s.group===filter)) filter='全部';
+      save(); render(); document.getElementById('add-section').focus();
+    };
+    return;
   }
-  const pin = e.target.closest('[data-pin]');
-  if(pin){ e.stopPropagation(); const id=pin.dataset.pin; togglePin(id); $groups.querySelector(`.card-menu:has([data-pin="${id}"]) summary`)?.focus(); return; }
   const card = e.target.closest('.card');
   if(!card || suppressClick || e.target.closest('.grip')) return;
   openFrom = card;
@@ -342,13 +374,16 @@ const $detail = document.getElementById('detail');
 let openFrom = null, openId = null, cameFromLife = false;
 
 function setTab(tab){
+  const saveView = document.getElementById('view-save');
+  saveView.hidden = tab !== 'save';
+  if (!saveView.hidden) renderCollection(saveView);
   document.getElementById('view-life').hidden = tab!=='life';
   document.getElementById('view-hero').hidden = tab!=='hero';
   document.querySelectorAll('[data-tab]').forEach(a=>{
     a.toggleAttribute('aria-current', a.dataset.tab===tab);
     if(a.dataset.tab===tab) a.setAttribute('aria-current','page');
   });
-  document.title = (tab==='hero' ? '習慣Hero' : 'LIFE區') + '｜YozuLife';
+  document.title = ({hero:'習慣Hero',save:'SAVE',life:'LIFE區'}[tab]) + '｜YozuLife';
 }
 
 function route(){
@@ -356,7 +391,7 @@ function route(){
   const sec = byId(h);
   if(sec){ setTab('life'); openDetail(sec); return; }
   if(openId) closeDetail();
-  setTab(h==='hero' ? 'hero' : 'life');
+  setTab(['hero','save'].includes(h) ? h : 'life');
   if(h!=='hero') cameFromLife = true;
 }
 
@@ -369,10 +404,23 @@ function openDetail(sec){
   openId = sec.id;
   const screen = sec.feature==='screen-library';
   $detail.classList.toggle('screen-detail', screen);
-  const medical = sec.feature==='medical' || /看[診整]|就醫/.test(sec.name);
-  const maps = sec.feature==='maps' || /地圖/.test(sec.name);
-  const videos=!screen && (sec.feature==='videos'||/影片|視頻/.test(sec.name));
-  document.querySelector('.d-empty').hidden = medical || maps || videos || screen;
+  const medical = hasFeature(sec,'medical',/看[診整]|就醫/);
+  const maps = hasFeature(sec,'maps',/地圖/);
+  const videos = !screen && hasFeature(sec,'videos',/影片|視頻/);
+  const japanese = document.getElementById('japanese-content');
+  japanese.hidden = !isJapanese(sec);
+  if (!japanese.hidden) renderJapanese(japanese);
+  const subscriptions = document.getElementById('subscriptions');
+  subscriptions.hidden = sec.id !== 'subscription';
+  if (!subscriptions.hidden) renderSubscriptions(subscriptions);
+  const guide = japanSections.find(([id])=>id===sec.id);
+  const guideRoot = document.getElementById('japan-guide');
+  guideRoot.hidden = !guide;
+  if (guide) renderJapanGuide(guideRoot, guide[1]);
+  const collection = document.getElementById('section-collection');
+  collection.hidden = sec.template==='blank' || medical || maps || videos || screen || !japanese.hidden || !subscriptions.hidden || !!guide;
+  if (!collection.hidden) renderCollection(collection,false,sec.id);
+  $detail.classList.toggle('collection-layout', !videos && !screen);
   let screenContent=document.getElementById('screen-content');
   if(!screenContent){screenContent=document.createElement('div');screenContent.id='screen-content';document.querySelector('.d-body').append(screenContent);}
   screenContent.hidden=!screen;
@@ -387,30 +435,18 @@ function openDetail(sec){
   const mapsContent=document.getElementById('maps-content');
   mapsContent.hidden=!maps;
   if(maps)renderMapsSection(mapsContent);
-  $detail.style.setProperty('--c', sec.color);
-  document.getElementById('d-ic').innerHTML = iconHTML(sec.icon).replace(/width="26" height="26"/,'width="32" height="32"');
-  document.getElementById('d-title').textContent = sec.name;
   document.getElementById('d-bar-title').textContent = sec.name;
-  const $dg = document.getElementById('d-group');
-  $dg.textContent = sec.id==='calendar' ? TODAY.greet : `分類：${sec.group}`;
-  $dg.classList.toggle('today', sec.id==='calendar');
   document.title = sec.name + '｜YozuLife';
-  mountSectionCover(sec, patch => {
-    const previous = {...sec}; Object.assign(sec, patch);
-    try { storage.setItem(KEY, JSON.stringify({...state, sections:SECTIONS})); }
-    catch (error) { Object.assign(sec, previous); throw error; }
-    render();
-  });
-  $detail.hidden = false; $detail.scrollTop = 0; $detail.classList.remove('scrolled');
+  $detail.hidden = false; $detail.scrollTop = 0;
   document.body.classList.add('locked');
   const card = openFrom && openFrom.isConnected ? openFrom : $groups.querySelector(`.card[data-id="${sec.id}"]`);
-  const show = ()=>{ $detail.classList.add('shown'); document.getElementById('back').focus({preventScroll:true}); };
+  const focusBack = ()=>document.getElementById('back').focus({preventScroll:true});
   if(card && !reduce){
     $detail.animate([{clipPath:insetFrom(card)},{clipPath:'inset(0px 0px 0px 0px round 0px)'}],{duration:560,easing:'cubic-bezier(.2,.8,.2,1)'});
-    setTimeout(show, 200);
+    setTimeout(focusBack, 200);
   } else {
     if(!reduce) $detail.animate([{opacity:0},{opacity:1}],{duration:240});
-    show();
+    focusBack();
   }
   openFrom = null;
 }
@@ -418,7 +454,6 @@ function openDetail(sec){
 function closeDetail(){
   const id = openId; openId = null;
   const card = $groups.querySelector(`.card[data-id="${id}"]`);
-  $detail.classList.remove('shown');
   const done = ()=>{ if(openId) return; $detail.hidden = true; document.body.classList.remove('locked'); card && card.focus({preventScroll:true}); };
   if(card && !reduce){
     const a = $detail.animate([{clipPath:'inset(0px 0px 0px 0px round 0px)'},{clipPath:insetFrom(card)}],{duration:440,easing:'cubic-bezier(.4,0,.2,1)'});
@@ -430,7 +465,6 @@ document.getElementById('back').addEventListener('click', ()=>{
   if(cameFromLife) history.back(); else location.hash = 'life';
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && openId && !document.querySelector('dialog[open]')) document.getElementById('back').click(); });
-$detail.addEventListener('scroll', ()=>$detail.classList.toggle('scrolled', $detail.scrollTop > 70));
 
 window.addEventListener('hashchange', route);
 const dialog = document.getElementById('section-dialog');
@@ -449,7 +483,7 @@ function renderIconPicker(){
   iconGrid.innerHTML = matches.slice(0,iconLimit).map(name=>`<button type="button" class="icon-option" data-bootstrap-icon="${name}" title="${name}" aria-label="${name}" aria-pressed="${selectedIcon===`bi:${name}`}"><i class="bi bi-${name}" aria-hidden="true"></i><span>${name}</span></button>`).join('');
   iconMore.hidden = matches.length<=iconLimit;
   document.getElementById('icon-count').textContent = matches.length ? `顯示 ${Math.min(iconLimit,matches.length)} / ${matches.length} 個圖示` : '找不到圖示，試試 heart、book 或 hospital。';
-  const label = selectedIcon.startsWith('bi:') ? selectedIcon.slice(3) : iconSelect.selectedOptions[0].textContent;
+  const label = safeImage(selectedIcon) ? '自訂圖片' : selectedIcon.startsWith('bi:') ? selectedIcon.slice(3) : iconSelect.selectedOptions[0].textContent;
   document.getElementById('icon-selection').innerHTML = `${iconHTML(selectedIcon)}<span>目前選擇：${label}</span>`;
 }
 iconSearch.addEventListener('input',()=>{iconLimit=72;renderIconPicker();});
@@ -461,28 +495,68 @@ iconGrid.addEventListener('click',e=>{
   iconGrid.querySelectorAll('[data-bootstrap-icon]').forEach(b=>b.setAttribute('aria-pressed',b===button));
   document.getElementById('icon-selection').innerHTML = `${iconHTML(selectedIcon)}<span>目前選擇：${button.dataset.bootstrapIcon}</span>`;
 });
+let sectionCover = '', mediaBusy = false;
+const coverPreview = document.getElementById('section-cover-preview');
+const coverUrl = document.getElementById('section-cover-url');
+function updateSectionCover(){
+  coverPreview.hidden = !sectionCover;
+  if(sectionCover) coverPreview.src = sectionCover; else coverPreview.removeAttribute('src');
+}
+async function applySectionImage(file, kind){
+  if(!file || mediaBusy) return;
+  mediaBusy = true;
+  const submit = form.querySelector('[type=submit]');
+  const message = document.getElementById('section-message');
+  submit.disabled = true; message.textContent = '處理圖片中…';
+  try {
+    const image = await prepareImage(file, kind);
+    if(kind === 'icon'){ selectedIcon = image; renderIconPicker(); }
+    else { sectionCover = image; coverUrl.value = ''; updateSectionCover(); }
+    message.textContent = '圖片已準備好，新增分區後儲存。';
+  } catch(error){ message.textContent = error.message; }
+  finally { mediaBusy = false; submit.disabled = false; }
+}
+document.getElementById('section-icon-file').onchange = event => { void applySectionImage(event.target.files[0], 'icon'); event.target.value = ''; };
+document.getElementById('section-cover-file').onchange = event => { void applySectionImage(event.target.files[0], 'background'); event.target.value = ''; };
+document.getElementById('section-icon-reset').onclick = () => { selectedIcon = iconSelect.value; renderIconPicker(); };
+document.getElementById('section-cover-remove').onclick = () => { sectionCover = ''; coverUrl.value = ''; updateSectionCover(); };
+coverUrl.oninput = () => { sectionCover = validCover(coverUrl.value.trim()); updateSectionCover(); };
+coverPreview.onerror = () => { document.getElementById('section-message').textContent = '封面無法載入，請更換圖片或網址。'; };
+form.addEventListener('paste', event => {
+  const file = [...(event.clipboardData?.items || [])].find(item => item.type.startsWith('image/'))?.getAsFile();
+  if(file){ event.preventDefault(); void applySectionImage(file, event.target.closest('[data-icon-upload]') ? 'icon' : 'background'); }
+});
+
 document.getElementById('add-section').addEventListener('click', ()=>{
+  if(mediaBusy) return;
   form.reset();
+  sectionCover = ''; updateSectionCover();
   selectedIcon='life'; iconSearch.value=''; iconLimit=72; renderIconPicker();
   document.getElementById('section-message').textContent = '';
-  document.getElementById('section-groups').innerHTML = [...new Set(SECTIONS.map(s=>s.group))].map(g=>`<option value="${escapeHTML(g)}"></option>`).join('');
+  document.getElementById('section-groups').innerHTML = sectionGroups().map(g=>`<option value="${escapeHTML(g)}"></option>`).join('');
+  if(filter!=='全部') document.getElementById('section-group').value = filter;
   dialog.showModal();
   document.getElementById('section-name').focus();
 });
 document.getElementById('section-cancel').addEventListener('click', ()=>dialog.close());
 form.addEventListener('submit', e=>{
   e.preventDefault();
+  if(mediaBusy) return;
   const data = new FormData(form);
+  if(coverUrl.value.trim() && !validCover(coverUrl.value.trim())){ document.getElementById('section-message').textContent = '請輸入有效的封面圖片網址。'; return; }
   const name = data.get('name').trim(), group = data.get('group').trim();
   const message = document.getElementById('section-message');
   if(!name || !group){ message.textContent = '請輸入分區名稱與分類。'; return; }
   if(group==='全部'){ message.textContent = '「全部」為保留名稱，請使用其他分類。'; return; }
   if(SECTIONS.some(s=>s.name===name)){ message.textContent = '已有相同名稱的分區，請換個名稱。'; return; }
   const id = `section-${crypto.randomUUID()}`;
-  SECTIONS.push({id, name, group, icon:selectedIcon, color:data.get('color'), keywords:name+' '+group});
+  const template = data.get('template') === 'blank' ? 'blank' : 'standard';
+  SECTIONS.push({id, name, group, template, icon:selectedIcon, cover:sectionCover, coverX:50, coverY:50, coverFit:'cover', color:data.get('color'), keywords:name+' '+group});
   state.order.push(id);
+  try { storage.setItem(KEY, JSON.stringify({...state, sections:SECTIONS})); }
+  catch { SECTIONS.pop(); state.order.pop(); message.textContent = '儲存失敗，請確認瀏覽器儲存空間後再試。'; return; }
   query=''; filter='全部'; $q.value=''; $clear.hidden=true;
-  save(); render(); dialog.close(); focusCard(id);
+  render(); dialog.close(); focusCard(id);
 });
 render();
 route();

@@ -4,7 +4,7 @@ export const APPEARANCE_KEY = 'yozulife:appearance:v1';
 const CACHE_KEY = 'yozulife:login-appearance:v1';
 export const defaultArtwork = `${import.meta.env.BASE_URL}images/quiet-landscape.svg`;
 export const defaultIcon = `${import.meta.env.BASE_URL}images/yozu-mark.svg`;
-export const defaultAppearance = { background: '', avatar: '', icon: '', position: 50, theme: 'system' };
+export const defaultAppearance = { background: '', avatar: '', icon: '', position: 50, theme: 'dark' };
 export const safeImage = value => typeof value === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value) ? value : '';
 export function readAppearance() {
   try { return normalize(JSON.parse(storage.getItem(APPEARANCE_KEY) || '{}')); }
@@ -18,8 +18,7 @@ export function cachedAppearance() {
   catch { return { ...defaultAppearance }; }
 }
 export function applyAppearance(settings) {
-  if (settings.theme === 'system') delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = settings.theme;
+  document.documentElement.dataset.theme = 'dark';
   let icon = document.querySelector('link[rel="icon"]');
   if (!icon) { icon = document.createElement('link'); icon.rel = 'icon'; document.head.append(icon); }
   icon.href = safeImage(settings.icon) || defaultIcon;
