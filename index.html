@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-TW">
+<html lang="zh-Hant-TW" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#FFFFFF">
+<meta name="theme-color" content="#000000">
 <title>YozuLife</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500&family=Noto+Serif+TC:wght@500;600;700&display=swap" rel="stylesheet">
-  <script type="module" crossorigin src="/yozuLife/assets/index-CHfUhP5p.js"></script>
-  <link rel="stylesheet" crossorigin href="/yozuLife/assets/index-CfgPI7O7.css">
+  <script type="module" crossorigin src="/yozuLife/assets/index-CdwZRFyp.js"></script>
+  <link rel="stylesheet" crossorigin href="/yozuLife/assets/index-Bik_eLQa.css">
 </head>
 <body style="visibility:hidden">
 
@@ -19,6 +19,7 @@
   <ul>
     <li><a href="#life" data-tab="life"><span data-icon="life"></span>LIFE區</a></li>
     <li><a href="#hero" data-tab="hero"><span data-icon="hero"></span>習慣Hero</a></li>
+    <li><a href="#save" data-tab="save"><i class="bi bi-bookmark" aria-hidden="true"></i>SAVE</a></li>
   </ul>
   <p class="foot" data-version></p>
 </aside>
@@ -71,6 +72,7 @@
         </div>
       </div>
     </section>
+    <section class="view pocket" id="view-save" aria-label="SAVE 網站收藏" hidden></section>
     <footer class="site-footer">YozuLife <span data-version></span></footer>
   </div>
 </main>
@@ -83,11 +85,22 @@
     <label for="section-group">分類</label>
     <input id="section-group" name="group" list="section-groups" required maxlength="20" placeholder="選擇或輸入新分類">
     <datalist id="section-groups"></datalist>
+    <label for="section-template">分區模板</label>
+    <select id="section-template" name="template" aria-describedby="section-template-help">
+      <option value="standard">標準卡片（預設）</option>
+      <option value="blank">空白模板</option>
+    </select>
+    <p id="section-template-help" class="template-help">標準卡片包含搜尋、分類和卡片列表。空白模板只保留返回列與分區名稱，可交給 AI 客製。</p>
     <label for="section-icon">圖示</label>
     <select id="section-icon" name="icon">
       <option value="life">生活</option><option value="hero">目標</option>
       <option value="transit">卡片</option><option value="calendar">日曆</option><option value="subscription">訂閱</option>
     </select>
+    <div class="section-media-actions" data-icon-upload tabindex="0" aria-label="自訂圖示，可貼上圖片">
+      <label class="section-upload">上傳自訂 icon<input id="section-icon-file" type="file" accept="image/jpeg,image/png,image/webp" hidden></label>
+      <button id="section-icon-reset" type="button">使用內建圖示</button>
+      <small>支援 JPG、PNG、WebP，也可以在此貼上圖片。</small>
+    </div>
     <div class="bootstrap-picker">
       <label for="icon-search">Bootstrap Icons</label>
       <input id="icon-search" type="search" placeholder="搜尋圖示，例如 heart、book、醫療" autocomplete="off">
@@ -98,6 +111,17 @@
     </div>
     <label for="section-color">顏色</label>
     <input id="section-color" name="color" type="color" value="#4f6b47">
+    <label for="section-cover-file">分區封面（選填）</label>
+    <div class="section-cover-drop" tabindex="0" aria-label="封面預覽，可貼上圖片">
+      <img id="section-cover-preview" alt="分區封面預覽" hidden>
+      <span>上傳圖片，或按 Ctrl / ⌘ + V 貼上封面</span>
+    </div>
+    <div class="section-media-actions">
+      <label class="section-upload">上傳封面<input id="section-cover-file" type="file" accept="image/jpeg,image/png,image/webp" hidden></label>
+      <button id="section-cover-remove" type="button">移除封面</button>
+    </div>
+    <label for="section-cover-url">封面圖片網址</label>
+    <input id="section-cover-url" type="url" placeholder="也可以貼上圖片網址">
     <p id="section-message" role="status" aria-live="polite"></p>
     <div class="dialog-actions"><button id="section-cancel" type="button">取消</button><button class="tidy" type="submit">新增分區</button></div>
   </form>
@@ -108,27 +132,25 @@
   <ul>
     <li><a href="#life" data-tab="life" aria-label="LIFE區"><span data-icon="life"></span></a></li>
     <li><a href="#hero" data-tab="hero" aria-label="習慣Hero"><span data-icon="hero"></span></a></li>
+    <li><a href="#save" data-tab="save" aria-label="SAVE 網站收藏"><i class="bi bi-bookmark" aria-hidden="true"></i><small>SAVE</small></a></li>
     <li><button id="mobile-account-action" class="mobile-account-action" type="button" disabled><i class="bi bi-person-circle" aria-hidden="true"></i><span>載入中…</span></button></li>
   </ul>
   <p id="mobile-account-status" class="mobile-account-status" role="status" aria-live="polite" hidden></p>
 </nav>
 
 <!-- Detail page -->
-<article class="detail" id="detail" hidden aria-labelledby="d-title">
+<article class="detail compact-detail" id="detail" hidden aria-labelledby="d-bar-title">
   <div class="d-bar">
     <button class="d-back" id="back" aria-label="返回 LIFE區">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
     </button>
-    <span class="d-bar-title" id="d-bar-title" aria-hidden="true"></span>
+    <h2 class="d-bar-title" id="d-bar-title"></h2>
   </div>
   <div class="d-body">
-    <div class="d-ic d-in" id="d-ic"></div>
-    <h2 class="d-in" id="d-title"></h2>
-    <p class="d-group d-in" id="d-group"></p>
-    <div class="d-empty d-in">
-      <strong>這個分區還是空的</strong>
-      功能之後會放在這裡。
-    </div>
+    <section id="japanese-content" class="pocket" hidden></section>
+    <section id="subscriptions" class="pocket" hidden aria-label="訂閱管理"></section>
+    <section id="japan-guide" class="pocket" hidden aria-label="日本旅行指南"></section>
+    <section id="section-collection" class="pocket" hidden></section>
     <div id="medical-content" hidden></div>
     <div id="maps-content" hidden></div>
   </div>
